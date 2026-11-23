@@ -4,6 +4,7 @@ import {
   createId,
   initialPrograms,
   getPreparationPercentage,
+  getProgramStatus,
   matchesEventDates,
   formatEventDates,
   validatePrograms,
@@ -77,13 +78,50 @@ test('preserves legacy checklist completion and supplies defaults for new fields
       { id: '2', name: 'Notebook', qty: 1, done: false, kind: 'custom' },
     ],
   }]);
-  assert.equal(program.status, 'Not Started');
+  assert.equal(program.status, 'In Progress');
   assert.equal(program.endDate, '');
   assert.equal(program.budget, null);
   assert.deepEqual(program.items.map(({ category, progress }) => [category, progress]), [
     ['Program Preparation', 100],
     ['Program Preparation', 0],
   ]);
+});
+
+test('derives status from checklist progress as items are completed, reopened, or removed', () => {
+  const statuses = [
+    [],
+    [0, 0],
+    [25, 0],
+    [100, 0],
+    [100, 100],
+    [100, 0],
+    [0],
+    [],
+  ].map((progress) => getProgramStatus(progress.map((value) => ({ progress: value }))));
+
+  assert.deepEqual(statuses, [
+    'Not Started',
+    'Not Started',
+    'In Progress',
+    'In Progress',
+    'Completed',
+    'In Progress',
+    'Not Started',
+    'Not Started',
+  ]);
+});
+
+test('loads items with an optional quantity and recalculates a stale program status', () => {
+  const program = initialPrograms[0];
+  const item = program.items[0];
+  const [saved] = validatePrograms([{
+    ...program,
+    status: 'Completed',
+    items: [{ ...item, qty: null }, { ...item, id: 'new', qty: undefined, progress: 0 }],
+  }]);
+
+  assert.equal(saved.status, 'In Progress');
+  assert.deepEqual(saved.items.map(({ qty }) => qty), [null, null]);
 });
 
 test('calculates category progress independently and reserves 100% for completion', () => {

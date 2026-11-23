@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Icon } from '../components/IconButton';
-import { formatBudget, formatEventDates, programCategories, programFormats, programStatuses, propertyCategories, type Program } from '../lib/programs';
+import { formatBudget, formatEventDates, getProgramStatus, programCategories, programFormats, programStatuses, propertyCategories, type Program } from '../lib/programs';
 import { getMonitorProgress, monitorAccessKey } from '../lib/monitorAccess';
 import styles from '../monitor.module.css';
 
@@ -65,7 +65,12 @@ export default function MonitorPage() {
         }
         if (error) throw error;
         if (!Array.isArray(data)) throw new Error('Invalid monitor response.');
-        setPrograms(data);
+        setPrograms(data.map((program) => ({
+          ...program,
+          status: Array.isArray(program.checklist)
+            ? getProgramStatus(program.checklist)
+            : program.status,
+        })));
       } catch {
         if (!controller.signal.aborted) setError('Program progress is unavailable. Please try again.');
       } finally {

@@ -10,7 +10,7 @@ export type ProgramStatus = (typeof programStatuses)[number];
 export interface ProgramProperty {
   id: string;
   name: string;
-  qty: number;
+  qty: number | null;
   kind: 'mandatory' | 'custom';
   category: PropertyCategory;
   progress: number;
@@ -35,8 +35,10 @@ export function isPropertyCategory(value: unknown): value is PropertyCategory {
   return propertyCategories.some((category) => category === value);
 }
 
-export function isProgramStatus(value: unknown): value is ProgramStatus {
-  return programStatuses.some((status) => status === value);
+export function getProgramStatus(items: readonly Pick<ProgramProperty, 'progress'>[]): ProgramStatus {
+  if (!items.some((item) => item.progress > 0)) return 'Not Started';
+  if (items.every((item) => item.progress === 100)) return 'Completed';
+  return 'In Progress';
 }
 
 export function isBudget(value: unknown): value is number {
@@ -112,7 +114,7 @@ export const initialPrograms: Program[] = [
     date: '2026-11-20',
     location: 'Training room A',
     notes: 'Everything we need for a great learning experience.',
-    status: 'Not Started',
+    status: 'In Progress',
     budget: null,
     items: createChecklistItems(
       [
@@ -137,7 +139,7 @@ export const initialPrograms: Program[] = [
     date: '2026-11-24',
     location: 'Main office',
     notes: 'A warm welcome for our new team members.',
-    status: 'Not Started',
+    status: 'In Progress',
     budget: null,
     items: createChecklistItems(
       [
@@ -160,7 +162,7 @@ export const initialPrograms: Program[] = [
     date: '2026-11-28',
     location: 'Meeting room B',
     notes: 'Prepare the space for new ideas.',
-    status: 'Not Started',
+    status: 'Completed',
     budget: null,
     items: createChecklistItems(
       ['Name tag', 'Pen', 'Marker pen', 'Notebook', 'Paper', 'Module'],
@@ -218,10 +220,9 @@ export function validatePrograms(value: unknown): Program[] {
         !Number.isFinite(Date.parse(endDate + 'T00:00:00Z'))))) {
       throw new Error('Saved event date range is invalid.');
     }
-    const status = program.status ?? 'Not Started';
     const budget = program.budget ?? null;
-    if (!isProgramStatus(status) || (budget !== null && !isBudget(budget))) {
-      throw new Error('Saved program status or budget is invalid.');
+    if (budget !== null && !isBudget(budget)) {
+      throw new Error('Saved program budget is invalid.');
     }
     programIds.add(program.id);
     const itemIds = new Set<string>();
@@ -233,9 +234,8 @@ export function validatePrograms(value: unknown): Program[] {
         itemIds.has(item.id) ||
         typeof item.name !== 'string' ||
         typeof item.done !== 'boolean' ||
-        typeof item.qty !== 'number' ||
-        !Number.isInteger(item.qty) ||
-        item.qty < 1 ||
+        (item.qty != null &&
+          (typeof item.qty !== 'number' || !Number.isInteger(item.qty) || item.qty < 1)) ||
         (item.kind !== 'mandatory' && item.kind !== 'custom')
       ) {
         throw new Error('Saved checklist items are invalid.');
@@ -256,7 +256,7 @@ export function validatePrograms(value: unknown): Program[] {
         ...item,
         id: item.id,
         name: item.name,
-        qty: item.qty,
+        qty: item.qty ?? null,
         kind: item.kind,
         category,
         progress,
@@ -273,7 +273,7 @@ export function validatePrograms(value: unknown): Program[] {
       endDate,
       location: program.location,
       notes: program.notes,
-      status,
+      status: getProgramStatus(items),
       budget,
       items,
     };

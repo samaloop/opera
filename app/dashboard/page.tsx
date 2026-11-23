@@ -365,9 +365,11 @@ export default function DashboardPage() {
                                 />
                                 <span>{item.name}</span>
                               </label>
-                              <span className="qty">
-                                {item.qty} {item.qty === 1 ? 'unit' : 'units'}
-                              </span>
+                              {item.qty !== null && (
+                                <span className="qty">
+                                  {item.qty} {item.qty === 1 ? 'unit' : 'units'}
+                                </span>
+                              )}
                               <span className="item-progress" aria-label={item.progress + '% prepared'}>
                                 {item.progress}%
                               </span>
@@ -459,9 +461,9 @@ export default function DashboardPage() {
                         </label>
                         <div className="formrow">
                           <label>
-                            Quantity
+                            Quantity (optional)
                             <input name="qty" type="number" min="1" max="100000" step="1"
-                              defaultValue={propertyBeingEdited?.qty ?? 1} required />
+                              defaultValue={propertyBeingEdited?.qty ?? ''} />
                           </label>
                           <label>
                             Progress (%)
@@ -505,9 +507,7 @@ export default function DashboardPage() {
                         <div className="formrow">
                           <label>
                             Program status
-                            <select name="status" defaultValue={programBeingEdited?.status ?? 'Not Started'}>
-                              {programStatuses.map((status) => <option key={status}>{status}</option>)}
-                            </select>
+                            <input value={programBeingEdited?.status ?? 'Not Started'} readOnly />
                           </label>
                           <label>
                             Total budget (IDR)

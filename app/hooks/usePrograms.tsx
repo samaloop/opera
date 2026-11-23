@@ -5,8 +5,8 @@ import { getSupabaseClient } from '../lib/supabase';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import {
   createId,
+  getProgramStatus,
   isBudget,
-  isProgramStatus,
   isPropertyCategory,
   matchesEventDates,
   programCategories,
@@ -226,7 +226,9 @@ export function usePrograms() {
     if (!selectedProgram) return Promise.resolve(false);
     return save(
       programs.map((program) =>
-        program.id === selectedProgram.id ? { ...program, items } : program,
+        program.id === selectedProgram.id
+          ? { ...program, items, status: getProgramStatus(items) }
+          : program,
       ),
     );
   }
@@ -272,11 +274,10 @@ export function usePrograms() {
     }
     let success = false;
     if (modal === 'program' || modal === 'edit') {
-      const status = getText(form, 'status');
       const budgetText = getText(form, 'budget');
       const budget = budgetText === '' ? null : Number(budgetText);
-      if (!isProgramStatus(status) || (budget !== null && !isBudget(budget))) {
-        setError('Choose a program status and enter a non-negative whole rupiah budget.');
+      if (budget !== null && !isBudget(budget)) {
+        setError('Enter a non-negative whole rupiah budget.');
         return;
       }
       const date = getText(form, 'date');
@@ -298,8 +299,7 @@ export function usePrograms() {
         setError('Choose Online or Onsite for the program format.');
         return;
       }
-      const details: Omit<Program, 'id' | 'items'> = {
-        status,
+      const details: Omit<Program, 'id' | 'items' | 'status'> = {
         format,
         budget,
         name,
@@ -310,7 +310,7 @@ export function usePrograms() {
         notes: getText(form, 'notes'),
       };
       if (modal === 'program') {
-        const program = { ...details, id: createId(), items: [] };
+        const program: Program = { ...details, id: createId(), items: [], status: 'Not Started' };
         success = await save([...programs, program]);
         if (success) {
           showProgram(program.id);
@@ -326,21 +326,20 @@ export function usePrograms() {
         );
       }
     } else if (modal === 'property' && selectedProgram) {
-      const qty = Number(form.get('qty'));
+      const qtyText = getText(form, 'qty');
+      const qty = qtyText === '' ? null : Number(qtyText);
       const kind = getText(form, 'kind');
       const category = getText(form, 'propertyCategory');
       const progress = Number(form.get('progress'));
       if (
-        !Number.isInteger(qty) ||
-        qty < 1 ||
-        qty > 100000 ||
+        (qty !== null && (!Number.isInteger(qty) || qty < 1 || qty > 100000)) ||
         (kind !== 'mandatory' && kind !== 'custom') ||
         !isPropertyCategory(category) ||
         !Number.isInteger(progress) ||
         progress < 0 ||
         progress > 100
       ) {
-        setError('Choose a property category, a whole quantity from 1 to 100000, and a whole progress percentage from 0 to 100.');
+        setError('Choose a property category and enter a whole progress percentage from 0 to 100. If you enter a quantity, use a whole number from 1 to 100000.');
         return;
       }
       const item: ProgramProperty = {
