@@ -1,23 +1,14 @@
 begin;
 
--- Return only the fields and aggregates used by the internal read-only monitor.
+-- Return only the fields and aggregates used by the public read-only monitor.
 -- Run as the owner of public.programs so the function can read across owners.
-create or replace function public.get_internal_program_progress(access_code text)
+create or replace function public.get_public_program_progress()
 returns jsonb
-language plpgsql
+language sql
 stable
 security definer
 set search_path = ''
 as $function$
-begin
-  if access_code is null or length(access_code) > 128
-    or sha256(convert_to(access_code, 'UTF8')) <>
-      decode('86495448c162b670316f8baf86af24c1bddf279c1f74ef0461abeca2e7621cf6', 'hex')
-  then
-    raise exception using errcode = '42501', message = 'Invalid monitor access code';
-  end if;
-
-  return (
   select coalesce(
     jsonb_agg(
       jsonb_build_object(
@@ -87,13 +78,10 @@ begin
     ) as averages
   ) as totals
   where jsonb_typeof(p.payload->'name') = 'string'
-  );
-end;
 $function$;
 
--- Remove the old endpoint so callers cannot bypass the access code.
-drop function if exists public.get_public_program_progress();
-revoke all on function public.get_internal_program_progress(text) from public;
-grant execute on function public.get_internal_program_progress(text) to anon, authenticated;
+revoke all on function public.get_public_program_progress() from public;
+grant execute on function public.get_public_program_progress() to anon, authenticated;
+drop function if exists public.get_internal_program_progress(text);
 
 commit;

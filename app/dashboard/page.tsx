@@ -7,6 +7,7 @@ import {
   formatBudget,
   formatEventDates,
   getPreparationPercentage,
+  getTotalBudget,
   programCategories,
   programFormats,
   programStatuses,
@@ -130,6 +131,10 @@ export default function DashboardPage() {
                   <strong>{programs.filter((program) => program.status === status).length}</strong>
                 </div>
               ))}
+              <div className="budget-stat">
+                <span>Total program budget</span>
+                <strong>{formatBudget(getTotalBudget(programs))}</strong>
+              </div>
               <div className="overall">
                 <span>Overall preparation</span>
                 <strong>

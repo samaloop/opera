@@ -51,8 +51,15 @@ const rupiah = new Intl.NumberFormat('id-ID', {
   maximumFractionDigits: 0,
 });
 
-export function formatBudget(budget: Program['budget']) {
+export function formatBudget(budget: Program['budget'] | bigint) {
   return budget === null ? 'Budget not set' : rupiah.format(budget);
+}
+
+export function getTotalBudget(programs: readonly Pick<Program, 'budget'>[]) {
+  return programs.reduce(
+    (total, { budget }) => isBudget(budget) ? total + BigInt(budget) : total,
+    BigInt(0),
+  );
 }
 
 export function matchesEventDates(

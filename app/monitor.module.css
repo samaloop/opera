@@ -150,7 +150,7 @@
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.4fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr)) repeat(2, minmax(0, 1.4fr));
   gap: 10px;
   margin-bottom: 20px;
 }
@@ -166,41 +166,8 @@
   background: white;
 }
 .stat strong { font-size: 1.5rem; line-height: 1.2; }
+.budgetStat strong { font-size: 1.25rem; overflow-wrap: anywhere; }
 .stat progress { width: 100%; accent-color: #126ab1; }
 @media (max-width: 820px) {
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .overallStat { grid-column: 1 / -1; }
 }
-
-.navActions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-.access {
-  display: grid;
-  place-items: start center;
-  margin: 0;
-  padding: 56px 20px;
-}
-.accessCard {
-  display: grid;
-  gap: 12px;
-  width: min(100%, 400px);
-  padding: 24px;
-  border: 1px solid #dce6ec;
-  border-radius: 12px;
-  background: white;
-}
-.accessCard h1 { margin: 0 0 6px; font-size: 1.5rem; }
-.accessCard input {
-  min-height: 44px;
-  width: 100%;
-  padding: 8px 12px;
-  border: 1px solid #829eaf;
-  border-radius: 8px;
-}
-.accessCard p { margin: 0; color: #a42d2d; }
-
-.codeField {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px;
-  gap: 8px;
-}
-.codeField .codeVisibility { border-color: #829eaf; }

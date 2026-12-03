@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { Icon } from '../components/IconButton';
-import { formatBudget, formatEventDates, getProgramStatus, programCategories, programFormats, programStatuses, propertyCategories, type Program } from '../lib/programs';
-import { getMonitorProgress, monitorAccessKey } from '../lib/monitorAccess';
+import { formatBudget, formatEventDates, getProgramStatus, getTotalBudget, programCategories, programFormats, programStatuses, propertyCategories, type Program } from '../lib/programs';
+import { getSupabaseClient } from '../lib/supabase';
 import styles from '../monitor.module.css';
 
 type PublicProgram = Pick<Program, 'name' | 'date' | 'endDate' | 'status' | 'category' | 'format' | 'budget' | 'location'> & {
@@ -15,7 +15,6 @@ type PublicProgram = Pick<Program, 'name' | 'date' | 'endDate' | 'status' | 'cat
 };
 
 export default function MonitorPage() {
-  const router = useRouter();
   const [programs, setPrograms] = useState<PublicProgram[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -46,23 +45,12 @@ export default function MonitorPage() {
 
     async function loadPrograms() {
       try {
-        const code = sessionStorage.getItem(monitorAccessKey);
-        if (!code) {
-          controller.abort();
-          router.replace('/');
-          return;
-        }
-        const { data, error } = await getMonitorProgress(code)
+        const client: SupabaseClient | null = getSupabaseClient();
+        if (!client) throw new Error('Supabase configuration is missing.');
+        const { data, error } = await client.rpc('get_public_program_progress', {})
           .abortSignal(controller.signal)
           .returns<PublicProgram[]>();
-        if (controller.signal.aborted || sessionStorage.getItem(monitorAccessKey) !== code) return;
-        if (error?.code === '42501') {
-          sessionStorage.removeItem(monitorAccessKey);
-          setPrograms([]);
-          controller.abort();
-          router.replace('/');
-          return;
-        }
+        if (controller.signal.aborted) return;
         if (error) throw error;
         if (!Array.isArray(data)) throw new Error('Invalid monitor response.');
         setPrograms(data.map((program) => ({
@@ -80,7 +68,7 @@ export default function MonitorPage() {
 
     void loadPrograms();
     return () => controller.abort();
-  }, [refresh, router]);
+  }, [refresh]);
 
   function refreshPrograms() {
     setLoading(true);
@@ -92,16 +80,7 @@ export default function MonitorPage() {
     <div className={styles.page}>
       <nav className={styles.nav} aria-label="Main navigation">
         <Link href="/" className={styles.brand}>OPERA<span>.</span></Link>
-        <div className={styles.navActions}>
-          <button type="button" className={styles.login} onClick={() => {
-            sessionStorage.removeItem(monitorAccessKey);
-            setPrograms([]);
-            router.replace('/');
-          }}>
-            Lock monitor
-          </button>
-          <Link href="/login" className={styles.login}>Login</Link>
-        </div>
+        <Link href="/login" className={styles.login}>Login</Link>
       </nav>
       <main className={styles.content}>
         <div className={styles.heading}>
@@ -118,7 +97,7 @@ export default function MonitorPage() {
           </button>
         </div>
         {(!loading || programs.length > 0) && !error && (
-          <section className={styles.stats} aria-label="All program progress">
+          <section className={styles.stats} aria-label="All programs summary">
             <div className={styles.stat}>
               <span>Total programs</span>
               <strong>{programs.length}</strong>
@@ -129,7 +108,11 @@ export default function MonitorPage() {
                 <strong>{programs.filter((program) => program.status === status).length}</strong>
               </div>
             ))}
-            <div className={`${styles.stat} ${styles.overallStat}`}>
+            <div className={`${styles.stat} ${styles.budgetStat}`}>
+              <span>Total program budget</span>
+              <strong>{formatBudget(getTotalBudget(programs))}</strong>
+            </div>
+            <div className={styles.stat}>
               <span>Overall preparation</span>
               {hasChecklists ? (
                 <>

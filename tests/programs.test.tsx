@@ -7,8 +7,33 @@ import {
   getProgramStatus,
   matchesEventDates,
   formatEventDates,
+  formatBudget,
+  getTotalBudget,
   validatePrograms,
 } from '../app/lib/programs';
+
+test('totals program budgets in whole rupiah, including sums above the safe integer limit', () => {
+  assert.equal(formatBudget(getTotalBudget([])), 'Rp\u00a00');
+  assert.equal(
+    formatBudget(getTotalBudget([{ budget: 150_000 }, { budget: null }, { budget: 250_000 }])),
+    'Rp\u00a0400.000',
+  );
+  assert.equal(
+    formatBudget(getTotalBudget([{ budget: Number.MAX_SAFE_INTEGER }, { budget: 2 }])),
+    'Rp\u00a09.007.199.254.740.993',
+  );
+});
+
+test('recalculates the total as programs are added, edited, and removed', () => {
+  const programs = [{ budget: 150_000 }];
+  assert.equal(getTotalBudget(programs), BigInt(150_000));
+  programs.push({ budget: 250_000 });
+  assert.equal(getTotalBudget(programs), BigInt(400_000));
+  programs[1] = { budget: 300_000 };
+  assert.equal(getTotalBudget(programs), BigInt(450_000));
+  programs.shift();
+  assert.equal(getTotalBudget(programs), BigInt(300_000));
+});
 
 test('restores seeded programs and an empty workspace', () => {
   assert.deepEqual(

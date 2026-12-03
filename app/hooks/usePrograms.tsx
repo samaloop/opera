@@ -136,19 +136,27 @@ export function usePrograms() {
     async function loadPrograms(client: SupabaseClient, userId: string) {
       setLoadingPrograms(true);
       try {
-        const { data, error } = await client
-          .from('programs')
-          .select('id,payload')
-          .eq('user_id', userId);
-        if (error) throw error;
-        if (active) {
-          const savedPrograms = validatePrograms(
-            (data || []).map((row) => row.payload),
-          );
-          setPrograms(savedPrograms);
-          setSelectedProgramId(savedPrograms[0]?.id || '');
-          setWorkspaceUserId(userId);
+        const payloads: unknown[] = [];
+        let lastId: string | undefined;
+        while (active) {
+          const page = client
+            .from('programs')
+            .select('id,payload')
+            .eq('user_id', userId)
+            .order('id')
+            .limit(1000);
+          if (lastId !== undefined) page.gt('id', lastId);
+          const { data, error } = await page;
+          if (error) throw error;
+          if (!data.length) break;
+          for (const row of data) payloads.push(row.payload);
+          lastId = data[data.length - 1].id;
         }
+        if (!active) return;
+        const savedPrograms = validatePrograms(payloads);
+        setPrograms(savedPrograms);
+        setSelectedProgramId(savedPrograms[0]?.id || '');
+        setWorkspaceUserId(userId);
       } catch (error) {
         if (active) setError(getMessage(error));
       } finally {
